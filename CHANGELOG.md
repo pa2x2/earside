@@ -2,6 +2,35 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-12
+
+Based on [CAPod v5.8.0-rc1](https://github.com/d4rken-org/capod/releases/tag/v5.8.0-rc1)
+
+### ✨ Added
+
+- Nod to answer an incoming call, or shake your head to decline it, while you wear your AirPods. Turn on Head gestures under Reactions in the device's settings. It needs a phone running Android 12 or newer and AirPods 4, AirPods 5, AirPods Pro 2 or newer, AirPods Max 2 or Powerbeats Pro 2. Earside asks for permission to see and answer calls.
+- The device card on the main screen shows the equalizer curve while your AirPods are connected. Tap it to open the equalizer. To hide the curve while the equalizer is off, use the new switch in General settings.
+
+### 🔄 Changed
+
+- The equalizer page has three faders for bass, mids and treble, with the curve drawn through them, and presets such as Bass boost, Vocal and Loudness. A fader sends its change when you let go.
+- The equalizer shows up only when your AirPods report one. On supported AirPods with older firmware, it reads "Not available" and explains that the firmware needs an update from an iPhone, iPad or Mac.
+- The device notification shows the device name in its header. When expanded, the battery rows are centered, and on Android 12 and newer the bars use your Material You accent color.
+- The case popup slides in and out. Swipe it down or tap outside it to close it.
+
+### 🗑️ Removed
+
+- The battery widget no longer shows when it last received battery levels from AirPods that are out of range. CAPod removed this, and Earside follows.
+
+### 🐛 Fixed
+
+- Auto connect and the Connect button work on phones that refuse Android's older headset connection request. Before, the refusal could turn auto connect off for good.
+- Earside no longer crashes when it runs inside an app container, such as an app cloner. The lock screen version of the notification caused the crash and now shows plain text.
+- The Adaptive Audio noise level you picked stays after the AirPods reconnect.
+- Home screen widgets no longer keep Bluetooth scanning running after background monitoring stops.
+- The compact noise control widgets no longer keep the previous mode highlighted after you switch.
+- The connection to your AirPods no longer gets stuck in a state that blocks reconnecting.
+
 ## [1.5.0] - 2026-10-22
 
 Based on [CAPod v5.6.0-rc0](https://github.com/d4rken-org/capod/releases/tag/v5.6.0-rc0)
@@ -115,6 +144,7 @@ Based on [CAPod v5.4.0-rc0](https://github.com/d4rken-org/capod/releases/tag/v5.
 
 - CAPod's contact form, Discord, issue tracker, wiki, translation project, privacy policy and sponsor links.
 
+[1.6.0]: https://github.com/pa2x2/earside/releases/tag/v1.6.0
 [1.5.0]: https://github.com/pa2x2/earside/releases/tag/v1.5.0
 [1.4.0]: https://github.com/pa2x2/earside/releases/tag/v1.4.0
 [1.3.3]: https://github.com/pa2x2/earside/releases/tag/v1.3.3

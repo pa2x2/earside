@@ -1,0 +1,217 @@
+app/src/debug/AndroidManifest.xml
+  s_339114bf22dbf1::t_96922a53285868 14-24
+app/src/debug/java/eu/darken/capod/debug/popup/DebugPopUpReceiver.kt
+  s_339114bf22dbf1::t_abc9b422665571 1-48
+app/src/main/AndroidManifest.xml
+  s_339114bf22dbf1::t_4d191770a4c961 43-49
+app/src/main/java/eu/darken/capod/App.kt
+  s_339114bf22dbf1::t_e6bde22a26752f 7,20,46,77-83
+app/src/main/java/eu/darken/capod/common/bluetooth/BluetoothManager2.kt
+  s_339114bf22dbf1::t_e87a175626bfa4 3,30,32,34,36,50,58,101-102,108,111-121,132-137,468-559,568,570,572,574-575,579-581,584-610
+app/src/main/java/eu/darken/capod/common/bluetooth/NudgeCapability.kt
+  s_339114bf22dbf1::t_842910099f14a3 19-28
+app/src/main/java/eu/darken/capod/common/permissions/Permission.kt
+  s_339114bf22dbf1::t_dd02fcf83e8a95 92-103
+app/src/main/java/eu/darken/capod/common/telephony/CallControl.kt
+  s_339114bf22dbf1::t_290f775df73edd 1-57
+app/src/main/java/eu/darken/capod/common/telephony/CallStateMonitor.kt
+  s_339114bf22dbf1::t_3a0739020edbc7 1-104
+app/src/main/java/eu/darken/capod/main/core/GeneralSettings.kt
+  s_339114bf22dbf1::t_dd5cb7392636df 78,80,90-91
+app/src/main/java/eu/darken/capod/main/core/PermissionTool.kt
+  s_339114bf22dbf1::t_5a0fa93d8eab78 9,31,48-51,57-58,60,77,82-83,90,97-98,102-104
+app/src/main/java/eu/darken/capod/main/ui/devicesettings/DeviceSettingsScreen.kt
+  s_339114bf22dbf1::t_3ffcda6e71061c 56,177,198,227,248,427,429,436-437,458-465,519,522-523,613-616,660
+app/src/main/java/eu/darken/capod/main/ui/devicesettings/cards/BatteryCard.kt
+  s_339114bf22dbf1::t_f31d3f0e402841 107
+app/src/main/java/eu/darken/capod/main/ui/devicesettings/cards/ReactionsCard.kt
+  s_339114bf22dbf1::t_b1e46621d00e16 10,71-72,212-219,313-328
+app/src/main/java/eu/darken/capod/main/ui/devicesettings/cards/SoundCard.kt
+  s_339114bf22dbf1::t_27c3733dad938f 6,13,24-26,32,111-182,210-225,239-242
+app/src/main/java/eu/darken/capod/main/ui/devicesettings/components/EqMiniBars.kt
+  s_339114bf22dbf1::t_215f86e2023986 1-81
+app/src/main/java/eu/darken/capod/main/ui/equalizer/EqCurve.kt
+  s_339114bf22dbf1::t_a644e9a81bf0b4 1-86
+app/src/main/java/eu/darken/capod/main/ui/equalizer/EqFaders.kt
+  s_339114bf22dbf1::t_cb1aa9d78f6416 1-269
+app/src/main/java/eu/darken/capod/main/ui/equalizer/EqPreset.kt
+  s_339114bf22dbf1::t_a5268900bafab4 1-39
+app/src/main/java/eu/darken/capod/main/ui/equalizer/EqualizerScreen.kt
+  s_339114bf22dbf1::t_067889aaf7aa08 3,5,7-8,11-12,15,19-20,22,28,30,40,42,53,55,75-79,103-109,113,119-125,127-157,162,168-180,184-186,188-290,293-294,300-305,307,311-313,315-328,336-338,345,347-361
+app/src/main/java/eu/darken/capod/main/ui/equalizer/EqualizerViewModel.kt
+  s_339114bf22dbf1::t_90a5256b6580d6 7,11,13-15,22-23,30,38,51,57-59,61-86,90-100,108-115,118-120,122-124,129-144,153,155-163,166-197,200-213,216-228,230-240,242-244,249
+app/src/main/java/eu/darken/capod/main/ui/overview/OverviewScreen.kt
+  s_339114bf22dbf1::t_26a492ff9e45e3 202,227,385-386,460-461,473-474,485-486
+app/src/main/java/eu/darken/capod/main/ui/overview/OverviewViewModel.kt
+  s_339114bf22dbf1::t_16fd2e9f65116d 105,144,151-152,156,250,282,420-425
+app/src/main/java/eu/darken/capod/main/ui/overview/cards/DualPodsCard.kt
+  s_339114bf22dbf1::t_ca77dfda8d31ce 60,101-102,219-220,234-235,319-324
+app/src/main/java/eu/darken/capod/main/ui/overview/cards/PermissionCard.kt
+  s_339114bf22dbf1::t_177f71bbde047e 18-19,111-112
+app/src/main/java/eu/darken/capod/main/ui/overview/cards/SinglePodsCard.kt
+  s_339114bf22dbf1::t_82c30e9d33d0ae 52,86-87,193-194,208-209,353-358
+app/src/main/java/eu/darken/capod/main/ui/overview/cards/components/EqualizerRow.kt
+  s_339114bf22dbf1::t_55e572863ffb07 1-100
+app/src/main/java/eu/darken/capod/main/ui/settings/general/GeneralSettingsScreen.kt
+  s_339114bf22dbf1::t_aa28b445cdff40 19,72,94,250-264
+app/src/main/java/eu/darken/capod/main/ui/settings/general/GeneralSettingsViewModel.kt
+  s_339114bf22dbf1::t_e24da171a7e8d1 51,93-97,108,157-161
+app/src/main/java/eu/darken/capod/main/ui/widget/GlanceAncWidgetContent.kt
+  s_339114bf22dbf1::t_1523c477e1e43a 175
+app/src/main/java/eu/darken/capod/main/ui/widget/GlanceWidgetContent.kt
+  s_339114bf22dbf1::t_b0b0b74c7617b6 73,83,148
+app/src/main/java/eu/darken/capod/main/ui/widget/WidgetManager.kt
+  s_339114bf22dbf1::t_9083416a5cb8e4 16-26,100-123
+app/src/main/java/eu/darken/capod/monitor/core/DeviceMonitor.kt
+  s_339114bf22dbf1::t_409c96a8fb444b 81,119,187,296
+app/src/main/java/eu/darken/capod/monitor/core/PodDevice.kt
+  s_339114bf22dbf1::t_70e2fe66cc832f 62-63,65,372,418-421,423-426
+app/src/main/java/eu/darken/capod/monitor/core/aap/AapLearnedSettingsPersister.kt
+  s_339114bf22dbf1::t_517d854e2d7823 20-23,33,41,49-51,56,61,70
+app/src/main/java/eu/darken/capod/monitor/core/worker/MonitorService.kt
+  s_339114bf22dbf1::t_2af539cce04349 17,31-32,43,60,66,82,105,118-119,432-435,488-500,539-544
+app/src/main/java/eu/darken/capod/monitor/ui/MonitorNotifications.kt
+  s_339114bf22dbf1::t_475bf94ba86a58 146,154-155,250-251
+app/src/main/java/eu/darken/capod/pods/core/apple/PodModel.kt
+  s_339114bf22dbf1::t_c3de70427d8a7f 100-101,136-137,164-165,194-195,258-259,296-297,335-336,399-400,551,688-694,702-706
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/AapConnectionManager.kt
+  s_339114bf22dbf1::t_363bf2c316ed2e 16,21,90-99,174-180,233-234,237,241-248
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/AapPodState.kt
+  s_339114bf22dbf1::t_e7a84b65bb3158 30-36,38-39
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/engine/AapConnection.kt
+  s_339114bf22dbf1::t_a365af769d9e4b 65,164-165
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/engine/AapOutboundController.kt
+  s_339114bf22dbf1::t_dbc09e41e59532 55-65,69-77
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/engine/AapSessionEngine.kt
+  s_339114bf22dbf1::t_39d94db6f8102f 19-21,26,28,35,39,70-74,94-98,112,128-135,137-160,164-167,187,193-196,266-270,273,289-357,570-573,575-578,593,607-613,630-635,767-768,864-870
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/engine/AapSettingsCoordinator.kt
+  s_339114bf22dbf1::t_b72ca5160a44ca 180-185,195-196,224-229,231
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/protocol/AapCommand.kt
+  s_339114bf22dbf1::t_12bd866a0e3d79 38,40-53,55-56
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/protocol/AapMessageType.kt
+  s_339114bf22dbf1::t_e7e649b801c512 130-133
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/protocol/AapSetting.kt
+  s_339114bf22dbf1::t_1abb88ccbeb860 206-210,213,217
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/protocol/DefaultAapDeviceProfile.kt
+  s_339114bf22dbf1::t_446c3d856a6c72 102,104-106,213-232,501-519
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/protocol/RtBuddy.kt
+  s_339114bf22dbf1::t_4fd08adec3166a 1-159
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/protocol/RtBuddyHeartRate.kt
+  s_339114bf22dbf1::t_eb90d766eb3bea 1-168
+app/src/main/java/eu/darken/capod/pods/core/apple/aap/protocol/RtBuddyMotion.kt
+  s_339114bf22dbf1::t_35fb60eb0528a5 1-124
+app/src/main/java/eu/darken/capod/profiles/core/AppleDeviceProfile.kt
+  s_339114bf22dbf1::t_d810d5a471cd06 45,61-63,65-66,88,111,115-116
+app/src/main/java/eu/darken/capod/profiles/core/ReactionConfig.kt
+  s_339114bf22dbf1::t_2d35c34d3ed057 29-30
+app/src/main/java/eu/darken/capod/profiles/ui/creation/DeviceProfileCreationViewModel.kt
+  s_339114bf22dbf1::t_c4039ae962ad44 286
+app/src/main/java/eu/darken/capod/reaction/core/autoconnect/AutoConnect.kt
+  s_339114bf22dbf1::t_8300e30c473ad1 3-4,6,29,36,39-44,60,88,115,124-128,132,181-215
+app/src/main/java/eu/darken/capod/reaction/core/headgesture/HeadGestureDetector.kt
+  s_339114bf22dbf1::t_d28debb99beedd 1-177
+app/src/main/java/eu/darken/capod/reaction/core/headgesture/HeadGestureReaction.kt
+  s_339114bf22dbf1::t_9a4ab7b7b9837f 1-304
+app/src/main/java/eu/darken/capod/reaction/ui/popup/PopUpLifecycle.kt
+  s_339114bf22dbf1::t_b3b8210ad761cd 1-133
+app/src/main/java/eu/darken/capod/reaction/ui/popup/PopUpOverlay.kt
+  s_339114bf22dbf1::t_6022fc073fc217 1-243
+app/src/main/java/eu/darken/capod/reaction/ui/popup/PopUpWindow.kt
+  s_339114bf22dbf1::t_fbefc433a8d6e1 3,7-9,11,16,44-48,53-57,68-72,74-99,101,103-109,117-124,126,129-136,147-149,152-153,156-157,159-204,209
+app/src/main/res/drawable/notification_battery_progress.xml
+  s_339114bf22dbf1::t_9ea0c305c5875c 15
+app/src/main/res/layout/monitor_notification_dual_pods_big.xml
+  s_339114bf22dbf1::t_1e8149b6b1016c 7-9
+app/src/main/res/layout/monitor_notification_single_pods_big.xml
+  s_339114bf22dbf1::t_f86c532260387e 7-9,70-74,76-94
+app/src/main/res/values-night-v31/colors.xml
+  s_339114bf22dbf1::t_9fba975c2a5a13 1-4
+app/src/main/res/values-v31/colors.xml
+  s_339114bf22dbf1::t_4e756b94713d1c 1-4
+app/src/main/res/values-v31/dimens.xml
+  s_339114bf22dbf1::t_b7be5255aeb56b 1-4
+app/src/main/res/values-v37/dimens.xml
+  s_339114bf22dbf1::t_cb1f0362926675 1-4
+app/src/main/res/values/colors.xml
+  s_339114bf22dbf1::t_597351d8055386 65
+app/src/main/res/values/dimens.xml
+  s_339114bf22dbf1::t_dfe9f497cd09bf 4-5
+app/src/main/res/values/strings.xml
+  s_339114bf22dbf1::t_45fe4497536dd9 49,112,130-131,196,245,249,256,299,331-334,566-589,605-606,629
+app/src/test/java/eu/darken/capod/common/bluetooth/BluetoothManager2Test.kt
+  s_339114bf22dbf1::t_b098e2093c59c9 116-196
+app/src/test/java/eu/darken/capod/main/core/PermissionToolTest.kt
+  s_339114bf22dbf1::t_6ad5604f2a58d2 4,29,35,41,51,57,63,73,79,91,100-103,115-117,122,128-156
+app/src/test/java/eu/darken/capod/main/ui/devicesettings/DeviceSettingsViewModelTest.kt
+  s_339114bf22dbf1::t_39cefb7c003a9c 174
+app/src/test/java/eu/darken/capod/main/ui/devicesettings/cards/CustomEqBandOffsetsTest.kt
+  s_339114bf22dbf1::t_4ff99c81779cf5 1-49
+app/src/test/java/eu/darken/capod/main/ui/devicesettings/cards/SoundCardTest.kt
+  s_339114bf22dbf1::t_2ecadd72b9bc0f 1-81
+app/src/test/java/eu/darken/capod/main/ui/equalizer/EqFadersTest.kt
+  s_339114bf22dbf1::t_c9e98872f18b17 1-117
+app/src/test/java/eu/darken/capod/main/ui/equalizer/EqPresetTest.kt
+  s_339114bf22dbf1::t_4bef788be59516 1-32
+app/src/test/java/eu/darken/capod/main/ui/equalizer/EqualizerScreenHostTest.kt
+  s_339114bf22dbf1::t_41aeb519f562a1 1-184
+app/src/test/java/eu/darken/capod/main/ui/equalizer/EqualizerViewModelTest.kt
+  s_339114bf22dbf1::t_e9354a0adccacc 1-363
+app/src/test/java/eu/darken/capod/main/ui/overview/OverviewViewModelTest.kt
+  s_339114bf22dbf1::t_7a227c26dbe979 78,98,117,567-576
+app/src/test/java/eu/darken/capod/main/ui/overview/cards/EqualizerRowTest.kt
+  s_339114bf22dbf1::t_46e6c3bb886ee3 1-77
+app/src/test/java/eu/darken/capod/main/ui/settings/general/GeneralSettingsViewModelTest.kt
+  s_339114bf22dbf1::t_6da5aa0d32e437 78,212,214-216
+app/src/test/java/eu/darken/capod/main/ui/widget/GlanceAncWidgetContentReapplyTest.kt
+  s_339114bf22dbf1::t_c38b6b64b70899 1-173
+app/src/test/java/eu/darken/capod/main/ui/widget/WidgetRefreshTriggersTest.kt
+  s_339114bf22dbf1::t_559646ea572724 3-13,15-19,21-22,24-31,33,35,39-50,52-54,56-62,64
+app/src/test/java/eu/darken/capod/monitor/core/PodDeviceAncModeTest.kt
+  s_339114bf22dbf1::t_84b0076286f9fb 190-215
+app/src/test/java/eu/darken/capod/monitor/core/aap/AapLearnedSettingsPersisterTest.kt
+  s_339114bf22dbf1::t_63d2bdfdf16df0 34,39,101,110-112,119-142
+app/src/test/java/eu/darken/capod/monitor/core/worker/MonitorServiceTest.kt
+  s_339114bf22dbf1::t_27d8e2949c0596 8,14,17-18,195-211
+app/src/test/java/eu/darken/capod/monitor/ui/MonitorNotificationsTest.kt
+  s_339114bf22dbf1::t_532f80af07517d 5-6,8,48-112
+app/src/test/java/eu/darken/capod/pods/core/apple/ModelFeaturesTest.kt
+  s_339114bf22dbf1::t_0a5128553a8c8b 421-433,483
+app/src/test/java/eu/darken/capod/pods/core/apple/aap/devices/DefaultAapDeviceProfileNewSettingsTest.kt
+  s_339114bf22dbf1::t_2a3a8478ef7616 145-213,384,476-495,552-559
+app/src/test/java/eu/darken/capod/pods/core/apple/aap/engine/AapSessionEngineTest.kt
+  s_339114bf22dbf1::t_2dcf404e1ecc1c 12,14,19,22-23,26,36-39,47,350-373,393-478,510-511,1364-1708
+app/src/test/java/eu/darken/capod/pods/core/apple/aap/engine/AapSettingsCoordinatorTest.kt
+  s_339114bf22dbf1::t_c86a9b1bf02c52 262-277,321-342
+app/src/test/java/eu/darken/capod/pods/core/apple/aap/protocol/RtBuddyHeartRateTest.kt
+  s_339114bf22dbf1::t_9a4d4f37b78731 1-244
+app/src/test/java/eu/darken/capod/pods/core/apple/aap/protocol/RtBuddyMotionTest.kt
+  s_339114bf22dbf1::t_08af3d4aaeab83 1-160
+app/src/test/java/eu/darken/capod/reaction/core/autoconnect/AutoConnectLogicTest.kt
+  s_339114bf22dbf1::t_3ca6c702c50ebc 3,11-12,24,184-242
+app/src/test/java/eu/darken/capod/reaction/core/headgesture/HeadGestureDetectorTest.kt
+  s_339114bf22dbf1::t_3660949f519dd3 1,3-4,9,11-14,16-18,21-23,26-28,31-34,37-39,42-45,48-54,57-62,64-66,69-74,77-83
+app/src/test/java/eu/darken/capod/reaction/core/headgesture/HeadGestureFixtures.kt
+  s_339114bf22dbf1::t_999a710cda7609 1-248
+app/src/test/java/eu/darken/capod/reaction/core/headgesture/HeadGestureReactionTest.kt
+  s_339114bf22dbf1::t_546ae9248064ec 1-564
+app/src/test/java/eu/darken/capod/reaction/ui/popup/PopUpLifecycleTest.kt
+  s_339114bf22dbf1::t_83f06c65aaa1db 1-276
+app/src/test/java/eu/darken/capod/reaction/ui/popup/PopUpOverlayTest.kt
+  s_339114bf22dbf1::t_a323b29acf7e5c 1-380
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6b16a64d5242957d6b1674141dba2d4bb7880ec8",
+  "prompts": {},
+  "sessions": {
+    "s_339114bf22dbf1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "60704099-2a9f-4c8f-ad8b-ae7d93172ff4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kiryl Kvit <kiryl.kvit@gmail.com>"
+    }
+  }
+}

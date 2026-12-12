@@ -127,10 +127,10 @@ enum class AapMessageType(val value: Int, val wiresharkName: String) {
     PERSONAL_TRANSLATION(0x0060, "Personal Translation"),
 
     /**
-     * The 3-band equalizer that came with the iOS 27 AirPods firmware. Same frame in both
-     * directions, payload `05 00 01 [state] [low] [mid] [high]`: a little-endian length of 5, a
-     * constant 0x01 nobody has explained, state 1 = Recommended / 2 = Custom, bands 0..100 with 50
-     * as flat. Layout from LibrePods (2026-06), not yet confirmed against our own captures.
+     * Three-band equalizer ("custom EQ") introduced with the iOS 26/27-era firmware.
+     * Payload is `05 00` (LE length) + `01` (sub-type) + state + low + mid + high, where
+     * state `1` = device default and `2` = custom, and each band is `0..100` with 50 neutral.
+     * See [AapSetting.CustomEq].
      */
     CUSTOM_EQ(0x0063, "Custom EQ"),
     ;

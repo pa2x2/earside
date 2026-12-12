@@ -14,6 +14,7 @@ import eu.darken.capod.common.debug.logging.log
 import eu.darken.capod.common.debug.logging.logTag
 import eu.darken.capod.common.flow.SingleEventFlow
 import eu.darken.capod.common.navigation.Nav
+import eu.darken.capod.common.telephony.CallStateMonitor
 import eu.darken.capod.common.uix.ViewModel4
 import eu.darken.capod.common.upgrade.UpgradeRepo
 import eu.darken.capod.common.upgrade.isProForUi
@@ -70,6 +71,7 @@ class DeviceSettingsViewModel @Inject constructor(
     private val timeSource: TimeSource,
     private val deviceControls: DeviceControls,
     private val deviceRuleItems: DeviceRuleItems,
+    private val callStateMonitor: CallStateMonitor,
 ) : ViewModel4(dispatcherProvider) {
 
     private val targetProfileId = MutableStateFlow<ProfileId?>(null)
@@ -193,6 +195,8 @@ class DeviceSettingsViewModel @Inject constructor(
                         (it.rightLong !is StemAction.None && it.rightLong !is StemAction.CycleAnc)
                 } == true,
                 batteryEstimateEnabled = appleProfile?.batteryEstimateEnabled ?: true,
+                isHeadGesturesSupported = callStateMonitor.isSupported &&
+                    device?.model?.features?.hasHeadGestures == true,
                 batteryHealth = batteryHealth,
                 batteryRuntimeWarning = batteryHealth?.lowestPromotable
                     ?.takeIf { it.reading.percent <= BatteryHealth.LOW_RUNTIME_PERCENT },
@@ -231,6 +235,8 @@ class DeviceSettingsViewModel @Inject constructor(
         val systemBluetoothName: String? = null,
         val hasCustomLongPressStemAction: Boolean = false,
         val batteryEstimateEnabled: Boolean = true,
+        /** Model is on the head-gesture list and the phone can observe and answer calls. */
+        val isHeadGesturesSupported: Boolean = false,
         /** Derived per-pod share of the rated listening time (1..100 each), or null when there
          * isn't enough learned data. */
         val batteryHealth: BatteryHealth.PerPod? = null,
@@ -528,6 +534,11 @@ class DeviceSettingsViewModel @Inject constructor(
     fun setShowInEarPill(enabled: Boolean) {
         log(TAG, INFO) { "setShowInEarPill($enabled)" }
         proGatedReaction(enabled) { it.copy(showInEarPill = enabled) }
+    }
+
+    fun setHeadGestures(enabled: Boolean) {
+        log(TAG, INFO) { "setHeadGestures($enabled)" }
+        proGatedReaction(enabled) { it.copy(headGestures = enabled) }
     }
 
     fun setNotifyWhenCharged(enabled: Boolean) {

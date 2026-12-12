@@ -9,15 +9,21 @@ import eu.darken.capod.pods.core.apple.aap.protocol.AapPacket
 import eu.darken.capod.pods.core.apple.aap.protocol.AapSetting
 import eu.darken.capod.pods.core.apple.aap.protocol.AapSleepEvent
 import eu.darken.capod.pods.core.apple.aap.protocol.ConversationAwarenessEvent
+import eu.darken.capod.pods.core.apple.aap.protocol.RtBuddy.Proto
 import eu.darken.capod.pods.core.apple.aap.protocol.StemPressEvent
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -27,6 +33,10 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.reflect.KClass
 
 class AapSessionEngineTest : BaseTest() {
@@ -34,6 +44,7 @@ class AapSessionEngineTest : BaseTest() {
     private val timeSource = mockk<TimeSource> {
         every { now() } returns Instant.ofEpochMilli(1000L)
         every { currentTimeMillis() } returns 1000L
+        every { elapsedRealtime() } returns 1000L
     }
 
     private fun dummyMessage(commandType: Int = 0x0009): AapMessage {
@@ -337,6 +348,30 @@ class AapSessionEngineTest : BaseTest() {
         }
 
         @Test
+        fun `send bypasses ear gate for heart-rate stream control`() = runTest(UnconfinedTestDispatcher()) {
+            val profile = mockProfile {
+                every { decodeSetting(any()) } returns (AapSetting.EarDetection::class as KClass<out AapSetting> to AapSetting.EarDetection(
+                    primaryPod = AapSetting.EarDetection.PodPlacement.IN_CASE,
+                    secondaryPod = AapSetting.EarDetection.PodPlacement.IN_CASE,
+                ))
+            }
+            val engine = AapSessionEngine(profile, timeSource)
+            engine.startReady(this as TestScope)
+            engine.processMessage(dummyMessage()) // Set ear detection to IN_CASE
+
+            val sentCommands = mutableListOf<AapCommand>()
+            val commands = listOf(
+                AapCommand.SetHeartRateMonitor(true),
+                AapCommand.HeartRateStream(serviceId = 20, sequence = 1, start = true),
+                AapCommand.HeartRateStream(serviceId = 20, sequence = 2, start = false),
+            )
+            commands.forEach { command -> engine.send(command) { sentCommands.add(it) } }
+
+            sentCommands shouldBe commands
+            engine.state.value.pendingSettingsCount shouldBe 0
+        }
+
+        @Test
         fun `send immediate when pod in ear`() = runTest(UnconfinedTestDispatcher()) {
             val profile = mockProfile {
                 every { decodeSetting(any()) } returns (AapSetting.EarDetection::class as KClass<out AapSetting> to AapSetting.EarDetection(
@@ -353,6 +388,92 @@ class AapSessionEngineTest : BaseTest() {
 
             sentCommands.size shouldBe 1
             engine.state.value.pendingSettingsCount shouldBe 0
+        }
+
+        @Test
+        fun `send after reset fails without waiting for an in-flight send`() = runTest(UnconfinedTestDispatcher()) {
+            val engine = createEngine()
+            engine.startReady(this as TestScope)
+            val writeStarted = CompletableDeferred<Unit>()
+            val inFlight = launch {
+                engine.send(AapCommand.SetDynamicEndOfCharge(true)) {
+                    writeStarted.complete(Unit)
+                    awaitCancellation()
+                }
+            }
+            writeStarted.await()
+            engine.reset()
+
+            shouldThrow<IllegalStateException> {
+                engine.send(AapCommand.SetDynamicEndOfCharge(false)) { }
+            }.message shouldBe "Cannot send command without an active session scope"
+            inFlight.cancel()
+        }
+
+        @Test
+        fun `SetCustomEq is rejected while the device has not reported an equalizer`() =
+            runTest(UnconfinedTestDispatcher()) {
+                val engine = createEngine()
+                engine.startReady(this as TestScope)
+                val rejected = mutableListOf<AapCommand>()
+                val collector = launch { engine.settingRejected.collect { rejected.add(it) } }
+
+                val sent = mutableListOf<AapCommand>()
+                val command = AapCommand.SetCustomEq(enabled = true, low = 50, mid = 50, high = 50)
+                engine.send(command) { sent.add(it) }
+
+                sent shouldBe emptyList()
+                rejected shouldBe listOf(command)
+                engine.state.value.setting<AapSetting.CustomEq>() shouldBe null
+                engine.state.value.pendingSettingsCount shouldBe 0
+                collector.cancel()
+            }
+
+        @Test
+        fun `SetCustomEq is sent once the device reported an equalizer`() = runTest(UnconfinedTestDispatcher()) {
+            val reported = AapSetting.CustomEq(enabled = false, low = 50, mid = 50, high = 50)
+            val profile = mockProfile {
+                every { decodeSetting(any()) } returns (AapSetting.CustomEq::class as KClass<out AapSetting> to reported)
+            }
+            val engine = AapSessionEngine(profile, timeSource)
+            engine.startReady(this as TestScope)
+            engine.processMessage(dummyMessage())
+
+            val sent = mutableListOf<AapCommand>()
+            val command = AapCommand.SetCustomEq(enabled = true, low = 70, mid = 50, high = 50)
+            engine.send(command) { sent.add(it) }
+
+            sent shouldBe listOf(command)
+        }
+
+        @Test
+        fun `a send bound to another session is refused`() = runTest(UnconfinedTestDispatcher()) {
+            val engine = createEngine()
+            engine.startReady(this as TestScope)
+            val sessionId = engine.state.value.sessionId.shouldNotBeNull()
+
+            val sent = mutableListOf<AapCommand>()
+            val command = AapCommand.SetConversationalAwareness(true)
+            shouldThrow<IllegalStateException> {
+                engine.send(command, expectedSessionId = sessionId + 1) { sent.add(it) }
+            }
+            sent shouldBe emptyList()
+
+            engine.send(command, expectedSessionId = sessionId) { sent.add(it) }
+            sent shouldBe listOf(command)
+        }
+
+        @Test
+        fun `every session gets a new id and a reset clears it`() = runTest(UnconfinedTestDispatcher()) {
+            val engine = createEngine()
+            engine.startReady(this as TestScope)
+            val first = engine.state.value.sessionId.shouldNotBeNull()
+
+            engine.reset()
+            engine.state.value.sessionId shouldBe null
+
+            engine.startReady(this as TestScope)
+            engine.state.value.sessionId shouldNotBe first
         }
 
         @Test
@@ -386,8 +507,8 @@ class AapSessionEngineTest : BaseTest() {
                 val sentCommands = mutableListOf<AapCommand>()
                 val sendRaw: suspend (AapCommand) -> Unit = { sentCommands += it }
 
-                engine.send(AapCommand.SetAncMode(AapSetting.AncMode.Value.ADAPTIVE), sendRaw)
-                engine.send(AapCommand.SetConversationalAwareness(true), sendRaw)
+                engine.send(AapCommand.SetAncMode(AapSetting.AncMode.Value.ADAPTIVE), sendRaw = sendRaw)
+                engine.send(AapCommand.SetConversationalAwareness(true), sendRaw = sendRaw)
 
                 engine.state.value.pendingSettingsCount shouldBe 2
                 engine.state.value.pendingAncMode shouldBe AapSetting.AncMode.Value.ADAPTIVE
@@ -1238,6 +1359,350 @@ fun `matching ANC echo clears pending mode without optimistic current overwrite`
             // and emit a StemPressEvent. The fast-path should bypass all decode calls.
             collected.shouldBeEmpty()
             collector.cancel()
+        }
+    }
+
+    // ── Heart rate (opcode 0x17 RTBuddy frames) ─────────────
+
+    @Nested
+    inner class HeartRateTests {
+
+        private fun rtBuddyMessage(body: ByteArray): AapMessage {
+            val payload = byteArrayOf(0x00, 0x00, 0x10, 0x00, (body.size and 0xFF).toByte(), (body.size ushr 8).toByte()) + body
+            val raw = byteArrayOf(0x04, 0x00, 0x04, 0x00, 0x17, 0x00) + payload
+            return AapMessage(raw = raw, commandType = 0x0017, payload = payload)
+        }
+
+        private fun directoryRecord(serviceId: Int, name: String) = Proto.bytesField(
+            3,
+            Proto.varintField(1, serviceId) + Proto.bytesField(2, name.encodeToByteArray()),
+        )
+
+        private fun sampleMessage(serviceId: Int, bpm: Int): AapMessage {
+            val sample = ByteArray(18).also {
+                it[1] = bpm.toByte()
+                it[15] = 0x10
+            }
+            return rtBuddyMessage(
+                Proto.varintField(1, 11) + Proto.varintField(2, 3) +
+                        Proto.bytesField(7, Proto.varintField(1, serviceId) + Proto.bytesField(3, sample))
+            )
+        }
+
+        private fun engineWithService20(scope: TestScope): AapSessionEngine = createEngine().apply {
+            startReady(scope)
+            processMessage(rtBuddyMessage(directoryRecord(19, "HostLibHID") + directoryRecord(20, "HeartRateService")))
+        }
+
+        @Test
+        fun `service directory sets the heart-rate service id`() {
+            val engine = engineWithService20(TestScope(UnconfinedTestDispatcher()))
+            engine.state.value.heartRateServiceId shouldBe 20
+        }
+
+        @Test
+        fun `directory naming the current id HostLibHID clears it`() {
+            val engine = engineWithService20(TestScope(UnconfinedTestDispatcher()))
+            engine.processMessage(rtBuddyMessage(directoryRecord(20, "HostLibHID")))
+            engine.state.value.heartRateServiceId.shouldBeNull()
+        }
+
+        @Test
+        fun `directory excluding another id keeps the current one`() {
+            val engine = engineWithService20(TestScope(UnconfinedTestDispatcher()))
+            engine.processMessage(rtBuddyMessage(directoryRecord(19, "HostLibHID")))
+            engine.state.value.heartRateServiceId shouldBe 20
+        }
+
+        @Test
+        fun `live sample sets the heart-rate reading`() {
+            val engine = engineWithService20(TestScope(UnconfinedTestDispatcher()))
+            engine.processMessage(sampleMessage(serviceId = 20, bpm = 74))
+            engine.state.value.heartRate shouldBe AapPodState.HeartRateReading(bpm = 74, receivedAt = Instant.ofEpochMilli(1000L))
+        }
+
+        @Test
+        fun `sample for another service is ignored`() {
+            val engine = engineWithService20(TestScope(UnconfinedTestDispatcher()))
+            engine.processMessage(sampleMessage(serviceId = 19, bpm = 74))
+            engine.state.value.heartRate.shouldBeNull()
+        }
+
+        @Test
+        fun `reset clears service id and reading`() {
+            val engine = engineWithService20(TestScope(UnconfinedTestDispatcher()))
+            engine.processMessage(sampleMessage(serviceId = 20, bpm = 74))
+            engine.state.value.heartRateServiceId.shouldNotBeNull()
+            engine.state.value.heartRate.shouldNotBeNull()
+
+            engine.reset()
+
+            engine.state.value.heartRateServiceId.shouldBeNull()
+            engine.state.value.heartRate.shouldBeNull()
+        }
+    }
+
+    // ── Cross-thread serialization ──────────────────────────
+
+    @Nested
+    inner class ConcurrencyTests {
+
+        /** Its first `now()` on [blockOn]'s thread parks until [release] opens. */
+        private inner class ParkingTimeSource {
+            val blockOn = AtomicReference<Thread?>()
+            val parked = CountDownLatch(1)
+            val release = CountDownLatch(1)
+
+            val timeSource = mockk<TimeSource> {
+                every { currentTimeMillis() } returns 1000L
+                every { now() } answers {
+                    if (blockOn.compareAndSet(Thread.currentThread(), null)) {
+                        parked.countDown()
+                        release.await()
+                    }
+                    Instant.ofEpochMilli(1000L)
+                }
+            }
+
+            /** Runs [block] once a thread is parked, then always opens [release]. */
+            fun <T> whileParked(block: () -> T): T = try {
+                parked.await(5, TimeUnit.SECONDS) shouldBe true
+                block()
+            } finally {
+                release.countDown()
+            }
+        }
+
+        /** Daemon thread whose failure [joinAndRethrow] rethrows. */
+        private inner class Worker(block: () -> Unit) {
+            private val failure = AtomicReference<Throwable?>()
+            val thread: Thread = thread(isDaemon = true) {
+                try {
+                    block()
+                } catch (t: Throwable) {
+                    failure.set(t)
+                }
+            }
+
+            /** True once this waits on the engine's monitor; false if it finished underneath the parked holder. */
+            fun awaitBlockedInEngine(): Boolean {
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                while (System.nanoTime() < deadline) {
+                    when (thread.state) {
+                        Thread.State.TERMINATED -> return false
+                        Thread.State.BLOCKED -> {
+                            if (thread.stackTrace.firstOrNull()?.className == AapSessionEngine::class.java.name) return true
+                        }
+                        else -> {}
+                    }
+                    Thread.sleep(1)
+                }
+                return false
+            }
+
+            fun joinAndRethrow() {
+                thread.join(5_000)
+                thread.isAlive shouldBe false
+                failure.get()?.let { throw it }
+            }
+        }
+
+        @Test
+        fun `send during an inbound update keeps both changes`() {
+            val time = ParkingTimeSource()
+            var battery: Map<AapPodState.BatteryType, AapPodState.Battery>? = null
+            val profile = mockProfile { every { decodeBattery(any()) } answers { battery } }
+            val engine = AapSessionEngine(profile, time.timeSource)
+            engine.startReady(TestScope(UnconfinedTestDispatcher()))
+
+            battery = mapOf(
+                AapPodState.BatteryType.LEFT to AapPodState.Battery(
+                    AapPodState.BatteryType.LEFT, 0.5f, AapPodState.ChargingState.NOT_CHARGING,
+                ),
+            )
+            // Parks inside the battery update, between reading the state and writing it back.
+            val inbound = Worker {
+                time.blockOn.set(Thread.currentThread())
+                engine.processMessage(dummyMessage())
+            }
+            val (sender, serialized) = time.whileParked {
+                val sender = Worker {
+                    runBlocking { engine.send(AapCommand.SetAncMode(AapSetting.AncMode.Value.ADAPTIVE)) { } }
+                }
+                sender to sender.awaitBlockedInEngine()
+            }
+            inbound.joinAndRethrow()
+            sender.joinAndRethrow()
+
+            serialized shouldBe true
+            engine.state.value.batteryLeft shouldBe 0.5f
+            engine.state.value.pendingAncMode shouldBe AapSetting.AncMode.Value.ADAPTIVE
+        }
+
+        @Test
+        fun `reset during a send stays DISCONNECTED`() {
+            val time = ParkingTimeSource()
+            val engine = AapSessionEngine(mockProfile(), time.timeSource)
+            engine.startReady(TestScope(UnconfinedTestDispatcher()))
+
+            // Parks in the charge-cap optimistic update, after the send read the READY state.
+            val sender = Worker {
+                time.blockOn.set(Thread.currentThread())
+                runBlocking { engine.send(AapCommand.SetDynamicEndOfCharge(true)) { } }
+            }
+            val (resetter, serialized) = time.whileParked {
+                val resetter = Worker { engine.reset() }
+                resetter to resetter.awaitBlockedInEngine()
+            }
+            sender.joinAndRethrow()
+            resetter.joinAndRethrow()
+
+            serialized shouldBe true
+            engine.state.value.connectionState shouldBe AapPodState.ConnectionState.DISCONNECTED
+        }
+    }
+
+    @Nested
+    inner class MotionTests {
+
+        private var clockMs = 1000L
+        private val movingClock = mockk<TimeSource> {
+            every { now() } answers { Instant.ofEpochMilli(clockMs) }
+            every { currentTimeMillis() } answers { clockMs }
+            every { elapsedRealtime() } answers { clockMs }
+        }
+
+        private fun rtBuddyMessage(body: ByteArray): AapMessage {
+            val payload = byteArrayOf(0x00, 0x00, 0x10, 0x00, (body.size and 0xFF).toByte(), (body.size ushr 8).toByte()) + body
+            val raw = byteArrayOf(0x04, 0x00, 0x04, 0x00, 0x17, 0x00) + payload
+            return AapMessage(raw = raw, commandType = 0x0017, payload = payload)
+        }
+
+        /** Directory metadata entries are `[length] 00 00 09 [ASCII]`. */
+        private fun directoryRecord(serviceId: Int, vararg entries: String): ByteArray {
+            val metadata = entries.fold(ByteArray(0)) { acc, e ->
+                acc + byteArrayOf(e.length.toByte(), 0x00, 0x00, 0x09) + e.encodeToByteArray()
+            }
+            return Proto.bytesField(5, Proto.varintField(1, serviceId) + Proto.bytesField(2, metadata))
+        }
+
+        private fun sampleMessage(serviceId: Int, sequence: Int, horizontal: Int, vertical: Int = 0): AapMessage {
+            val payload = ByteArray(58).also {
+                it[0] = 0x01
+                it[28] = (horizontal and 0xFF).toByte()
+                it[29] = (horizontal shr 8).toByte()
+                it[30] = (vertical and 0xFF).toByte()
+                it[31] = (vertical shr 8).toByte()
+            }
+            return rtBuddyMessage(
+                Proto.varintField(1, sequence) + Proto.varintField(2, 3) +
+                    Proto.bytesField(7, Proto.varintField(1, serviceId) + Proto.bytesField(3, payload))
+            )
+        }
+
+        private fun engineWithMotion16(scope: TestScope): AapSessionEngine =
+            AapSessionEngine(mockProfile(), movingClock).apply {
+                startReady(scope)
+                processMessage(rtBuddyMessage(directoryRecord(16, "AccessoryService", "devmotion6")))
+            }
+
+        @Test
+        fun `directory sets the motion service id`() {
+            engineWithMotion16(TestScope(UnconfinedTestDispatcher())).state.value.motionServiceId shouldBe 16
+        }
+
+        @Test
+        fun `a directory frame without the motion service keeps the id`() {
+            val engine = engineWithMotion16(TestScope(UnconfinedTestDispatcher()))
+            engine.processMessage(
+                rtBuddyMessage(
+                    directoryRecord(17, "AccessoryService", "SPL0") + directoryRecord(18, "AccessoryService", "HostLibHID")
+                )
+            )
+            engine.state.value.motionServiceId shouldBe 16
+        }
+
+        @Test
+        fun `a directory naming the id as something else clears it`() {
+            val engine = engineWithMotion16(TestScope(UnconfinedTestDispatcher()))
+            engine.processMessage(rtBuddyMessage(directoryRecord(16, "AccessoryService", "HostLibHID")))
+            engine.state.value.motionServiceId.shouldBeNull()
+        }
+
+        @Test
+        fun `samples carry both axes and their arrival time, without a state update per frame`() =
+            runTest(UnconfinedTestDispatcher()) {
+                val engine = engineWithMotion16(this)
+                val received = mutableListOf<ReceivedMotionSample>()
+                val states = mutableListOf<AapPodState>()
+                val sampleJob = launch { engine.motionSamples.collect { received += it } }
+                val stateJob = launch { engine.state.collect { states += it } }
+                val statesBefore = states.size
+
+                (1..50).forEach {
+                    clockMs += 10
+                    engine.processMessage(sampleMessage(16, it, horizontal = it * 10, vertical = -it))
+                }
+
+                received.map { it.sample.rate2 } shouldBe (1..50).map { it * 10 }
+                received.map { it.sample.rate3 } shouldBe (1..50).map { -it }
+                received.map { it.receivedAtMs } shouldBe (1..50).map { 1000L + it * 10 }
+                received.map { it.sessionId }.toSet() shouldBe setOf(engine.state.value.sessionId!!)
+                // 500 ms of frames: below the one-per-second freshness refresh.
+                states.size shouldBe statesBefore
+                sampleJob.cancel()
+                stateJob.cancel()
+            }
+
+        @Test
+        fun `motion frames refresh freshness once per second`() {
+            val engine = engineWithMotion16(TestScope(UnconfinedTestDispatcher()))
+            val directoryAt = engine.state.value.lastMessageAt
+
+            clockMs += 999
+            engine.processMessage(sampleMessage(16, 1, horizontal = 10))
+            engine.state.value.lastMessageAt shouldBe directoryAt
+
+            clockMs += 1
+            engine.processMessage(sampleMessage(16, 2, horizontal = 10))
+            engine.state.value.lastMessageAt shouldBe Instant.ofEpochMilli(clockMs)
+        }
+
+        @Test
+        fun `warm-up frames are dropped without a state update per frame`() = runTest(UnconfinedTestDispatcher()) {
+            val engine = engineWithMotion16(this)
+            val received = mutableListOf<ReceivedMotionSample>()
+            val states = mutableListOf<AapPodState>()
+            val sampleJob = launch { engine.motionSamples.collect { received += it } }
+            val stateJob = launch { engine.state.collect { states += it } }
+            val statesBefore = states.size
+
+            (1..20).forEach {
+                clockMs += 10
+                engine.processMessage(sampleMessage(16, it, horizontal = 0))
+            }
+
+            received shouldBe emptyList()
+            states.size shouldBe statesBefore
+            sampleJob.cancel()
+            stateJob.cancel()
+        }
+
+        @Test
+        fun `samples for another service are not motion`() = runTest(UnconfinedTestDispatcher()) {
+            val engine = engineWithMotion16(this)
+            val received = mutableListOf<ReceivedMotionSample>()
+            val job = launch { engine.motionSamples.collect { received += it } }
+            engine.processMessage(sampleMessage(14, 1, horizontal = 10))
+            received shouldBe emptyList()
+            job.cancel()
+        }
+
+        @Test
+        fun `reset clears the motion service id`() {
+            val engine = engineWithMotion16(TestScope(UnconfinedTestDispatcher()))
+            engine.reset()
+            engine.state.value.motionServiceId.shouldBeNull()
         }
     }
 }

@@ -143,7 +143,7 @@ class MonitorNotifications @Inject constructor(
             setCustomContentView(notificationViewFactory.createContentView(device))
             setCustomBigContentView(notificationViewFactory.createBigContentView(device, estimate))
             setContentTitle("$batteryText ~ $stateText")
-            setSubText(null)
+            setSubText(device.notificationHeaderName(context))
             val batteryIcon = if (showBatteryInStatusBar) {
                 device.statusBarBatteryPercent()?.let { batteryIcon(it) }
             } else {
@@ -151,10 +151,10 @@ class MonitorNotifications @Inject constructor(
             }
             batteryIcon?.let { setSmallIcon(it) }
             // Shown by lock screens that hide notification content, instead of only the app name.
+            // Plain text only: app containers don't rewrite custom views nested in the
+            // public version, and the system then crashes the app when it can't inflate them.
             setPublicVersion(
                 baseBuilder(channelId, device.profileId).apply {
-                    setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                    setCustomContentView(notificationViewFactory.createContentView(device))
                     setContentTitle("$batteryText ~ $stateText")
                     batteryIcon?.let { setSmallIcon(it) }
                 }.build()
@@ -246,6 +246,8 @@ class MonitorNotifications @Inject constructor(
         }
     }
 }
+
+internal fun PodDevice.notificationHeaderName(context: Context): String = label ?: getLabel(context)
 
 /**
  * The icon only has room for one figure, so for earbuds the lower pod wins: it runs out first.

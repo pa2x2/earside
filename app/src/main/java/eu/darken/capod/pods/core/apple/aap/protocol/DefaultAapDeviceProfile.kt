@@ -42,9 +42,6 @@ class DefaultAapDeviceProfile(
         const val ANC_WIRE_TRANSPARENCY = 0x03
         const val ANC_WIRE_ADAPTIVE = 0x04
 
-        private const val CUSTOM_EQ_STATE_RECOMMENDED = 0x01
-        private const val CUSTOM_EQ_STATE_CUSTOM = 0x02
-
         /** Fixed length of each earbud UUID segment in the Information payload (segments 11 & 12). */
         private const val UUID_LEN = 17
 
@@ -102,8 +99,11 @@ class DefaultAapDeviceProfile(
         is AapCommand.SetStemConfig -> buildSettingsMessage(AapControlId.RAW_GESTURES_CONFIG.value, command.claimedPressMask and 0x0F)
         is AapCommand.SetSleepDetection -> buildSettingsMessage(AapControlId.SLEEP_DETECTION.value, encodeAppleBool(command.enabled))
         is AapCommand.SetDynamicEndOfCharge -> buildSettingsMessage(AapControlId.DYNAMIC_END_OF_CHARGE.value, encodeAppleBool(command.enabled))
+        is AapCommand.SetCustomEq -> buildCustomEqMessage(command.enabled, command.low, command.mid, command.high)
         is AapCommand.SetDeviceName -> buildRenameMessage(command.name)
-        is AapCommand.SetCustomEq -> buildCustomEqMessage(command.eq)
+        is AapCommand.SetHeartRateMonitor -> buildSettingsMessage(AapControlId.HEART_RATE_MONITOR_3.value, encodeAppleBool(command.enabled))
+        is AapCommand.HeartRateStream -> RtBuddyHeartRate.encodeStreamControl(command.serviceId, command.sequence, command.start)
+        is AapCommand.MotionStream -> RtBuddyMotion.encodeStreamControl(command.serviceId, command.sequence, command.start)
     }
 
     override fun decodeSetting(message: AapMessage): Pair<KClass<out AapSetting>, AapSetting>? {
@@ -187,26 +187,6 @@ class DefaultAapDeviceProfile(
             return AapSetting.PmeConfig::class to AapSetting.PmeConfig(sets)
         }
 
-        if (message.commandType == AapMessageType.CUSTOM_EQ.value) {
-            val p = message.payload
-            // Strict on the shape we know: anything else stays unhandled and gets logged with its
-            // bytes, which is what we want while the layout is still unconfirmed on our side.
-            if (p.size < 7 || p[0] != 0x05.toByte() || p[1] != 0x00.toByte()) return null
-            val custom = when (p[3].toInt() and 0xFF) {
-                CUSTOM_EQ_STATE_RECOMMENDED -> false
-                CUSTOM_EQ_STATE_CUSTOM -> true
-                else -> return null
-            }
-            val bands = (4..6).map { p[it].toInt() and 0xFF }
-            if (bands.any { it !in AapSetting.CustomEq.BAND_RANGE }) return null
-            return AapSetting.CustomEq::class to AapSetting.CustomEq(
-                custom = custom,
-                low = bands[0],
-                mid = bands[1],
-                high = bands[2],
-            )
-        }
-
         // Conversation Awareness State is a separate command type (push-only). Two payload shapes
         // are seen: a legacy single byte, and the 4-byte `02 00 01 <status>` form on Pro 3 fw 81.x.
         // The status (speaking marker) is the last byte in both — but we validate the shape rather
@@ -228,6 +208,26 @@ class DefaultAapDeviceProfile(
                 status in ConversationAwarenessEvent.RESUME_STATUSES
             return AapSetting.ConversationalAwarenessState::class to
                 AapSetting.ConversationalAwarenessState(speaking, rawValue = status)
+        }
+
+        // Custom EQ (0x63) — payload is `05 00` length, sub-type `01`, state, then low/mid/high.
+        // The state byte is inverted relative to the Apple-bool convention: 1 = device default
+        // ("Recommended"), 2 = custom. Anything else returns null so an unrecognised shape falls
+        // through to unhandled-message logging instead of being coerced to a bool.
+        if (message.commandType == AapMessageType.CUSTOM_EQ.value) {
+            val p = message.payload
+            if (p.size < 7) return null
+            val enabled = when (p[3].toInt() and 0xFF) {
+                0x01 -> false
+                0x02 -> true
+                else -> return null
+            }
+            return AapSetting.CustomEq::class to AapSetting.CustomEq(
+                enabled = enabled,
+                low = (p[4].toInt() and 0xFF).coerceIn(0, 100),
+                mid = (p[5].toInt() and 0xFF).coerceIn(0, 100),
+                high = (p[6].toInt() and 0xFF).coerceIn(0, 100),
+            )
         }
 
         if (message.commandType != AapMessageType.CONTROL.value) return null
@@ -498,6 +498,25 @@ class DefaultAapDeviceProfile(
         )
     }
 
+    /**
+     * Custom EQ write (message type 0x63): `05 00` payload length, sub-type `01`, then
+     * state + the three band values. All four fields travel together — the firmware has no
+     * per-band write.
+     *
+     * The state byte does **not** use the Apple-bool encoding: here `0x01` is off (device
+     * default tuning) and `0x02` is on, the inverse of [encodeAppleBool].
+     */
+    private fun buildCustomEqMessage(enabled: Boolean, low: Int, mid: Int, high: Int): ByteArray = byteArrayOf(
+        0x04, 0x00, 0x04, 0x00,
+        0x63, 0x00,
+        0x05, 0x00,
+        0x01,
+        if (enabled) 0x02 else 0x01,
+        low.coerceIn(0, 100).toByte(),
+        mid.coerceIn(0, 100).toByte(),
+        high.coerceIn(0, 100).toByte(),
+    )
+
     private fun decodeEndCallMuteMic(payload: ByteArray): Pair<KClass<out AapSetting>, AapSetting>? {
         if (payload.size < 4) return null
         val subType = payload[1].toInt() and 0xFF
@@ -569,14 +588,6 @@ class DefaultAapDeviceProfile(
         if (message.commandType != AapMessageType.DYNAMIC_END_OF_CHARGE.value) return null
         return AapDynamicEndOfChargeEvent(rawPayload = message.payload.copyOf())
     }
-
-    private fun buildCustomEqMessage(eq: AapSetting.CustomEq): ByteArray = byteArrayOf(
-        0x04, 0x00, 0x04, 0x00,
-        0x63, 0x00,
-        0x05, 0x00, 0x01,
-        (if (eq.custom) CUSTOM_EQ_STATE_CUSTOM else CUSTOM_EQ_STATE_RECOMMENDED).toByte(),
-        eq.low.toByte(), eq.mid.toByte(), eq.high.toByte(),
-    )
 
     private fun buildRenameMessage(name: String): ByteArray {
         // Uses the opcode 0x1A format from the LibrePods AAP docs + Linux implementation.

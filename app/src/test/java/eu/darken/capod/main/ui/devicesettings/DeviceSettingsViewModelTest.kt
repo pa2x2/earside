@@ -171,6 +171,7 @@ class DeviceSettingsViewModelTest : BaseTest() {
         timeSource = timeSource,
         deviceControls = mockk(relaxed = true),
         deviceRuleItems = mockk { every { observe(any()) } returns flowOf(emptyList()) },
+        callStateMonitor = mockk(relaxed = true),
     ).also { vm = it }
 
     private fun runVmTest(testBody: suspend TestScope.() -> Unit) = runTest(testDispatcher) {

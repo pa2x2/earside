@@ -1,0 +1,19 @@
+.agents/skills/merge-upstream/SKILL.md
+  s_339114bf22dbf1::t_753644398cb936 22-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "648e28547d0899e5a4ab94324401a9c3ff8efa9e",
+  "prompts": {},
+  "sessions": {
+    "s_339114bf22dbf1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "60704099-2a9f-4c8f-ad8b-ae7d93172ff4",
+        "model": "unknown"
+      },
+      "human_author": "Kiryl Kvit <kiryl.kvit@gmail.com>"
+    }
+  }
+}

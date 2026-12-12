@@ -62,6 +62,7 @@ internal class AapConnection(
     val stemPressEvents: SharedFlow<StemPressEvent> get() = engine.stemPressEvents
     val sleepEvents: SharedFlow<AapSleepEvent> get() = engine.sleepEvents
     val conversationalAwarenessEvents: SharedFlow<ConversationAwarenessEvent> get() = engine.conversationalAwarenessEvents
+    val motionSamples: SharedFlow<ReceivedMotionSample> get() = engine.motionSamples
     val offRejected: SharedFlow<Unit> get() = engine.offRejected
     val settingRejected: SharedFlow<AapCommand> get() = engine.settingRejected
 
@@ -160,8 +161,8 @@ internal class AapConnection(
         framer.reset()
     }
 
-    suspend fun send(command: AapCommand) {
-        engine.send(command, ::sendRaw)
+    suspend fun send(command: AapCommand, expectedSessionId: Long? = null) {
+        engine.send(command, expectedSessionId, ::sendRaw)
     }
 
     private suspend fun sendRaw(command: AapCommand) {

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.twotone.Notifications
 import androidx.compose.material.icons.twotone.NewReleases
 import androidx.compose.material.icons.twotone.Palette
 import androidx.compose.material.icons.twotone.Update
+import androidx.compose.material.icons.twotone.Tune
 import androidx.compose.material.icons.twotone.VisibilityOff
 import androidx.compose.material.icons.automirrored.twotone.ViewList
 import androidx.compose.material3.Icon
@@ -68,6 +69,7 @@ fun GeneralSettingsScreenHost(vm: GeneralSettingsViewModel = hiltViewModel()) {
             onHideUnmatchedDevicesChanged = { enabled -> vm.setHideUnmatchedDevices(enabled) },
             onCheckUpdatesOnLaunchChanged = { enabled -> vm.setCheckUpdatesOnLaunch(enabled) },
             onUpdateChannelSelected = { channel -> vm.setUpdateChannel(channel) },
+            onHideEqualizerWhileOffChanged = { enabled -> vm.setHideEqualizerWhileOff(enabled) },
             onThemeModeSelected = { mode -> vm.setThemeMode(mode) },
             onThemeStyleSelected = { style -> vm.setThemeStyle(style) },
             onThemeColorSelected = { color -> vm.setThemeColor(color) },
@@ -89,6 +91,7 @@ fun GeneralSettingsScreen(
     onShowBatteryInStatusBarChanged: (Boolean) -> Unit = {},
     onCheckUpdatesOnLaunchChanged: (Boolean) -> Unit = {},
     onUpdateChannelSelected: (UpdateChannel) -> Unit = {},
+    onHideEqualizerWhileOffChanged: (Boolean) -> Unit = {},
     onThemeModeSelected: (ThemeMode) -> Unit = {},
     onThemeStyleSelected: (ThemeStyle) -> Unit = {},
     onThemeColorSelected: (ThemeColor) -> Unit = {},
@@ -239,6 +242,21 @@ fun GeneralSettingsScreen(
                         Switch(
                             checked = state.hideUnmatchedDevices,
                             onCheckedChange = onHideUnmatchedDevicesChanged,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    },
+                )
+            }
+            item {
+                SettingsBaseItem(
+                    title = stringResource(R.string.settings_overview_hide_equalizer_off_label),
+                    subtitle = stringResource(R.string.settings_overview_hide_equalizer_off_description),
+                    icon = Icons.TwoTone.Tune,
+                    onClick = { onHideEqualizerWhileOffChanged(!state.hideEqualizerWhileOff) },
+                    trailingContent = {
+                        Switch(
+                            checked = state.hideEqualizerWhileOff,
+                            onCheckedChange = onHideEqualizerWhileOffChanged,
                             modifier = Modifier.padding(start = 16.dp),
                         )
                     },

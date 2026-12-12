@@ -16,20 +16,27 @@ import eu.darken.capod.pods.core.apple.aap.protocol.AapSetting
 import eu.darken.capod.pods.core.apple.aap.protocol.AapSleepEvent
 import eu.darken.capod.pods.core.apple.aap.protocol.ConversationAwarenessEvent
 import eu.darken.capod.pods.core.apple.aap.protocol.KeyExchangeResult
+import eu.darken.capod.pods.core.apple.aap.protocol.RtBuddy
+import eu.darken.capod.pods.core.apple.aap.protocol.RtBuddyHeartRate
+import eu.darken.capod.pods.core.apple.aap.protocol.RtBuddyMotion
 import eu.darken.capod.pods.core.apple.aap.protocol.StemPressEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.reflect.KClass
 
 /**
@@ -60,6 +67,11 @@ internal class AapSessionEngine(
     val conversationalAwarenessEvents: SharedFlow<ConversationAwarenessEvent> =
         _conversationalAwarenessEvents.asSharedFlow()
 
+    /** Head-motion samples, ~25 Hz while a motion stream runs. Transient, never stored in [state]. */
+    private val _motionSamples =
+        MutableSharedFlow<ReceivedMotionSample>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val motionSamples: SharedFlow<ReceivedMotionSample> = _motionSamples.asSharedFlow()
+
     private val _offRejected =
         MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val offRejected: SharedFlow<Unit> = _offRejected.asSharedFlow()
@@ -79,6 +91,11 @@ internal class AapSessionEngine(
     private val ancController = AapAncController()
     private val outboundController = AapOutboundController(timeSource)
 
+    /**
+     * Guards [_state], [runtimeState], [timerJobs], [scope], [activeSendRaw] and [hidTracker]
+     * across inbound frames, sends, timers and reset. Keep transport I/O outside this monitor.
+     */
+    private val lock = Any()
     private val sendMutex = Mutex()
     private val timerJobs = mutableMapOf<EngineTimerKey, Job>()
 
@@ -92,6 +109,7 @@ internal class AapSessionEngine(
      * working session that dropped apart from one that never completed the handshake (drives
      * the reconnect backoff). Cleared only when a fresh session starts.
      */
+    @Volatile
     private var _wasEverReady: Boolean = false
     val wasEverReady: Boolean get() = _wasEverReady
 
@@ -107,13 +125,44 @@ internal class AapSessionEngine(
         dispatch(AapEngineEvent.ResetRequested)
     }
 
-    suspend fun send(command: AapCommand, sendRaw: suspend (AapCommand) -> Unit) {
-        scope ?: throw IllegalStateException("Cannot send command without an active session scope")
+    /** [expectedSessionId] refuses the send if the session changed since the caller read its state. */
+    suspend fun send(
+        command: AapCommand,
+        expectedSessionId: Long? = null,
+        sendRaw: suspend (AapCommand) -> Unit,
+    ) {
+        synchronized(lock) { requireSession() }
+        val callerContext = currentCoroutineContext()
         sendMutex.withLock {
-            activeSendRaw = sendRaw
-            val decision = outboundController.onCommandRequested(_state.value, runtimeState.outbound, command)
-            applyOutboundDecisionInline(decision)
+            val ctx = synchronized(lock) {
+                callerContext.ensureActive()
+                requireSession()
+                val sessionId = _state.value.sessionId
+                if (expectedSessionId != null && sessionId != expectedSessionId) {
+                    throw IllegalStateException("Session changed ($expectedSessionId -> $sessionId), not sending $command")
+                }
+                activeSendRaw = sendRaw
+                val decision = outboundController.onCommandRequested(_state.value, runtimeState.outbound, command)
+                applyDecisionStateAndPrepareSend(decision)
+            } ?: return
+            try {
+                sendCommands(ctx.sendFn, ctx.decision.commandsToSend, ctx.previousState)
+                synchronized(lock) {
+                    applyTimerActions(ctx.decision.timerActions)
+                    handleRejectedCommand(ctx.decision.rejectedCommand)
+                }
+            } catch (e: Exception) {
+                synchronized(lock) {
+                    restoreVerification(ctx.previousVerification)
+                    clearPendingAncAfterFailedSend(ctx.decision.commandsToSend)
+                }
+                throw e
+            }
         }
+    }
+
+    private fun requireSession() {
+        checkNotNull(scope) { "Cannot send command without an active session scope" }
     }
 
     fun processMessage(message: AapMessage) {
@@ -135,13 +184,16 @@ internal class AapSessionEngine(
         dispatch(AapEngineEvent.ConnectResponseReceived(packet))
     }
 
-    private fun dispatch(event: AapEngineEvent) {
+    private fun dispatch(event: AapEngineEvent): Unit = synchronized(lock) {
         when (event) {
             is AapEngineEvent.SessionStarted -> {
                 scope = event.scope
                 _wasEverReady = false
                 runtimeState = runtimeState.copy(handshakeResponseReceived = false)
-                _state.value = _state.value.copy(connectionState = AapPodState.ConnectionState.CONNECTING)
+                _state.value = _state.value.copy(
+                    connectionState = AapPodState.ConnectionState.CONNECTING,
+                    sessionId = nextSessionId.incrementAndGet(),
+                )
             }
 
             AapEngineEvent.HandshakeSent -> {
@@ -211,8 +263,14 @@ internal class AapSessionEngine(
         }
 
         if (message.commandType == AapMessageType.BUDDY_COMMAND.value) {
+            val motionFrame = RtBuddyMotion.decode(message.payload, _state.value.motionServiceId)
+            if (motionFrame != null) {
+                handleMotionFrame(message.payload, motionFrame)
+                return
+            }
             hidTracker.consume(message.payload)
             _state.value = _state.value.copy(lastMessageAt = timeSource.now())
+            if (RtBuddy.isFrame(message.payload)) handleRtBuddyFrame(message.payload)
             return
         }
 
@@ -225,6 +283,75 @@ internal class AapSessionEngine(
             dispatch(AapEngineEvent.InboundUpdateDecoded(update))
         } else {
             logUnhandledMessage(message)
+        }
+    }
+
+    /**
+     * Motion frames skip [HidTracker] and refresh [AapPodState.lastMessageAt] at most once per
+     * [MOTION_FRESHNESS_INTERVAL_MS]: at ~25 Hz a state write per frame would push every frame
+     * through every [state] collector.
+     */
+    private fun handleMotionFrame(payload: ByteArray, frame: RtBuddyMotion.Frame) {
+        log(TAG, VERBOSE) { "RTBuddy frame ${payload.size}B [${payload.joinToString(" ") { "%02X".format(it) }}]" }
+        if (frame is RtBuddyMotion.Frame.Sample) {
+            _motionSamples.tryEmit(ReceivedMotionSample(frame, timeSource.elapsedRealtime(), _state.value.sessionId))
+        }
+        val now = timeSource.now()
+        val last = _state.value.lastMessageAt
+        if (last == null || now.toEpochMilli() - last.toEpochMilli() >= MOTION_FRESHNESS_INTERVAL_MS) {
+            _state.value = _state.value.copy(lastMessageAt = now)
+        }
+    }
+
+    private fun handleRtBuddyFrame(payload: ByteArray) {
+        log(TAG, VERBOSE) { "RTBuddy frame ${payload.size}B [${payload.joinToString(" ") { "%02X".format(it) }}]" }
+        RtBuddyMotion.decodeDirectory(payload)?.let { directory ->
+            val current = _state.value.motionServiceId
+            val updated = when {
+                directory.motionServiceId != null -> directory.motionServiceId
+                current in directory.otherServiceIds -> null
+                else -> current
+            }
+            if (updated != current) {
+                log(TAG, INFO) { "Motion: service id $current -> $updated (other=${directory.otherServiceIds})" }
+                _state.value = _state.value.copy(motionServiceId = updated)
+            }
+        }
+        RtBuddyHeartRate.decode(payload, _state.value.heartRateServiceId).forEach { decoded ->
+            when (decoded) {
+                is RtBuddyHeartRate.Decoded.ServiceDirectory -> {
+                    log(TAG, INFO) {
+                        "HeartRate: service directory hr=${decoded.heartRateServiceId} excluded=${decoded.excludedServiceIds}"
+                    }
+                    val current = _state.value.heartRateServiceId
+                    val updated = when {
+                        decoded.heartRateServiceId != null -> decoded.heartRateServiceId
+                        current in decoded.excludedServiceIds -> null
+                        else -> current
+                    }
+                    _state.value = _state.value.copy(heartRateServiceId = updated)
+                }
+
+                is RtBuddyHeartRate.Decoded.HeartRate -> {
+                    val sample = decoded.sample
+                    log(TAG, VERBOSE) {
+                        val hex = sample.payload.joinToString(" ") { "%02X".format(it) }
+                        "HeartRate: bpm=${sample.bpm} seq=${sample.sequence} logType=${sample.logType} payload=[$hex]"
+                    }
+                    _state.value = _state.value.copy(
+                        heartRate = AapPodState.HeartRateReading(bpm = sample.bpm, receivedAt = timeSource.now()),
+                    )
+                }
+
+                is RtBuddyHeartRate.Decoded.ControlEcho -> log(TAG, INFO) {
+                    "HeartRate: control echo service=${decoded.serviceId} seq=${decoded.sequence}"
+                }
+
+                is RtBuddyHeartRate.Decoded.Rejected -> log(TAG, VERBOSE) {
+                    val hex = decoded.candidates.joinToString(" | ") { c -> c.joinToString(" ") { "%02X".format(it) } }
+                    "HeartRate: rejected (${decoded.reason}) candidates=[$hex]"
+                }
+            }
         }
     }
 
@@ -427,20 +554,6 @@ internal class AapSessionEngine(
         _state.value = _state.value.copy(pendingAncMode = null)
     }
 
-    /** User-initiated send: runs in the caller's coroutine, errors propagate back to the caller. */
-    private suspend fun applyOutboundDecisionInline(decision: OutboundDecision) {
-        val ctx = applyDecisionStateAndPrepareSend(decision) ?: return
-        try {
-            sendCommands(ctx.sendFn, ctx.decision.commandsToSend, ctx.previousState)
-            applyTimerActions(ctx.decision.timerActions)
-            handleRejectedCommand(ctx.decision.rejectedCommand)
-        } catch (e: Exception) {
-            restoreVerification(ctx.previousVerification)
-            clearPendingAncAfterFailedSend(ctx.decision.commandsToSend)
-            throw e
-        }
-    }
-
     /** Engine-initiated send (timer fired, ear-detection flush): launched on the engine's scope. */
     private fun applyOutboundDecisionAsync(decision: OutboundDecision) {
         val ctx = applyDecisionStateAndPrepareSend(decision) ?: return
@@ -454,11 +567,15 @@ internal class AapSessionEngine(
         currentScope.launch {
             try {
                 sendCommands(ctx.sendFn, ctx.decision.commandsToSend, ctx.previousState)
-                applyTimerActions(ctx.decision.timerActions)
-                handleRejectedCommand(ctx.decision.rejectedCommand)
+                synchronized(lock) {
+                    applyTimerActions(ctx.decision.timerActions)
+                    handleRejectedCommand(ctx.decision.rejectedCommand)
+                }
             } catch (_: Exception) {
-                restoreVerification(ctx.previousVerification)
-                clearPendingAncAfterFailedSend(ctx.decision.commandsToSend)
+                synchronized(lock) {
+                    restoreVerification(ctx.previousVerification)
+                    clearPendingAncAfterFailedSend(ctx.decision.commandsToSend)
+                }
             }
         }
     }
@@ -473,7 +590,7 @@ internal class AapSessionEngine(
                 wrappedSend(sendFn, command)
             } catch (e: Exception) {
                 if (command is AapCommand.SetDeviceName && previousState.deviceInfo != null) {
-                    _state.value = _state.value.copy(deviceInfo = previousState.deviceInfo)
+                    synchronized(lock) { _state.value = _state.value.copy(deviceInfo = previousState.deviceInfo) }
                 }
                 if (commands.size == 1) {
                     throw e
@@ -487,11 +604,13 @@ internal class AapSessionEngine(
     private suspend fun wrappedSend(sendFn: suspend (AapCommand) -> Unit, command: AapCommand) {
         sendFn(command)
         val now = timeSource.currentTimeMillis()
-        runtimeState = runtimeState.copy(
-            lastSentCommand = command,
-            lastSentAtMs = now,
-            lastAncSentAtMs = if (command is AapCommand.SetAncMode) now else runtimeState.lastAncSentAtMs,
-        )
+        synchronized(lock) {
+            runtimeState = runtimeState.copy(
+                lastSentCommand = command,
+                lastSentAtMs = now,
+                lastAncSentAtMs = if (command is AapCommand.SetAncMode) now else runtimeState.lastAncSentAtMs,
+            )
+        }
     }
 
     private fun handleRejectedCommand(command: AapCommand?) {
@@ -508,8 +627,12 @@ internal class AapSessionEngine(
         timerJobs.remove(key)?.cancel()
         timerJobs[key] = currentScope.launch {
             delay(delayMs)
-            timerJobs.remove(key)
-            dispatch(AapEngineEvent.TimerFired(key))
+            synchronized(lock) {
+                // Cancelled while waiting for the lock: a replacement may already hold this key.
+                if (!isActive) return@launch
+                timerJobs.remove(key)
+                dispatch(AapEngineEvent.TimerFired(key))
+            }
         }
     }
 
@@ -641,6 +764,8 @@ internal class AapSessionEngine(
 
     companion object {
         private val TAG = logTag("AAP", "Engine")
+        private val nextSessionId = AtomicLong(0)
+        private const val MOTION_FRESHNESS_INTERVAL_MS = 1_000L
 
         /**
          * Opcodes we see on-wire but don't model as a domain update. Decoded only
@@ -736,3 +861,10 @@ private fun ByteArray.formatMac(reverse: Boolean): String {
     val indices = if (reverse) (5 downTo 0) else (0..5)
     return indices.joinToString(":") { "%02X".format(this[it]) }
 }
+
+/** A head-motion sample, the elapsed-realtime ms it arrived at (before any buffering) and its session. */
+internal data class ReceivedMotionSample(
+    val sample: RtBuddyMotion.Frame.Sample,
+    val receivedAtMs: Long,
+    val sessionId: Long?,
+)

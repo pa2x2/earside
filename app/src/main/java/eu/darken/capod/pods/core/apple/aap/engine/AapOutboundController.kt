@@ -52,11 +52,29 @@ internal class AapOutboundController(
         runtimeState: OutboundRuntimeState,
         command: AapCommand,
     ): OutboundDecision {
-        // SetDeviceName and SetDynamicEndOfCharge bypass ear-gating:
+        // Firmware without Custom EQ never reports 0x63 and ignores the write
+        // (AirPods Pro 3 fw 8B30, Pro 2 USB-C fw 6814; Pro 3 fw 9B47 reports it).
+        if (command is AapCommand.SetCustomEq && podState.setting<AapSetting.CustomEq>() == null) {
+            return OutboundDecision(
+                podState = podState,
+                runtimeState = runtimeState,
+                rejectedCommand = command,
+                logs = listOf("Rejecting SetCustomEq: device never reported an equalizer"),
+            )
+        }
+        // These bypass ear-gating:
         //  - Rename is a user-initiated metadata change, independent of wear state.
         //  - Charge cap (setting 0x3B) is toggled while pods sit in the closed case; queueing
         //    it until worn would make the toggle look broken for its main use case.
-        if (command !is AapCommand.SetDeviceName && command !is AapCommand.SetDynamicEndOfCharge) {
+        //  - Heart-rate monitor enable (0x30) and heart-rate/motion stream START/STOP are stream
+        //    setup and teardown, not settings: a STOP must not wait for the next wear, and the
+        //    queue's per-class dedupe would merge a START with a later STOP.
+        val bypassesEarGating = command is AapCommand.SetDeviceName ||
+            command is AapCommand.SetDynamicEndOfCharge ||
+            command is AapCommand.SetHeartRateMonitor ||
+            command is AapCommand.HeartRateStream ||
+            command is AapCommand.MotionStream
+        if (!bypassesEarGating) {
             val earDetection = podState.setting<AapSetting.EarDetection>()
             if (earDetection != null && !earDetection.isEitherPodInEar) {
                 val result = coordinator.enqueue(runtimeState.pendingCommands, command, podState)

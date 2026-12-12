@@ -59,10 +59,10 @@ data class PodDevice(
      */
     internal val profileLastRequestedListeningModeCycleMask: Int? = null,
     /**
-     * Last-known Custom EQ persisted on the profile. Used as a fallback until the pods push 0x63
-     * in a fresh session.
+     * Last-known AdaptiveAudioNoise level persisted on the profile. Used as a fallback when
+     * the live AAP state has no AdaptiveAudioNoise setting (device never echoes 0x2E back).
      */
-    internal val profileLearnedCustomEq: AapSetting.CustomEq? = null,
+    internal val profileLearnedAdaptiveAudioNoiseLevel: Int? = null,
     /** Reaction toggle snapshot from the profile. Defaults to all-off when no profile is matched. */
     val reactions: ReactionConfig = ReactionConfig(),
     /** Whether the dashboard battery time-remaining estimate is enabled for this device (per-profile). */
@@ -369,6 +369,7 @@ data class PodDevice(
 
     val adaptiveAudioNoise: AapSetting.AdaptiveAudioNoise?
         get() = aap?.setting()
+            ?: profileLearnedAdaptiveAudioNoiseLevel?.let { AapSetting.AdaptiveAudioNoise(level = it) }
 
     val pressSpeed: AapSetting.PressSpeed?
         get() = aap?.setting()
@@ -414,9 +415,15 @@ data class PodDevice(
     val pmeConfig: AapSetting.PmeConfig?
         get() = aap?.setting()
 
-    /** Non-null only for pods that have reported the equalizer, now or in an earlier session. */
+    /**
+     * Reflects optimistic writes as well as device reports: a value this app sent shows up here
+     * even if the pods never applied it.
+     */
     val customEq: AapSetting.CustomEq?
-        get() = aap?.setting() ?: profileLearnedCustomEq
+        get() = aap?.setting()
+
+    val aapSessionId: Long?
+        get() = aap?.sessionId
 
     val deviceInfo: AapDeviceInfo?
         get() = aap?.deviceInfo ?: cached?.deviceInfo

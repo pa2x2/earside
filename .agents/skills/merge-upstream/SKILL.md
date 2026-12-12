@@ -19,9 +19,11 @@ tags into `refs/tags/` and never push them to `origin`.
 ## Fork
 
 - These are removed on purpose. An upstream merge can bring them back, so delete them again:
-  `app/src/gplay/`, `app/src/testGplay/`, `app-e2e/`, `tools/`, every `values-<lang>/` translation
-  directory (resource qualifiers such as `values-night/` and `values-v31/` stay), `fastlane/`,
-  `crowdin*`, the Pages site (`_config.yml`, `_layouts/`, `CNAME`, `PRIVACY_POLICY.md`), `.assets/`,
+  `app/src/gplay/`, `app/src/testGplay/`, `app-e2e/`, `tools/`, `tooling/`, every `values-<lang>/`
+  translation directory in any source set, `foss/res/` included (resource qualifiers such as
+  `values-night/` and `values-v31/` stay), `fastlane/`, `crowdin*`, the Pages site (`docs/`,
+  `_config.yml`, `_layouts/`, `CNAME`, `PRIVACY_POLICY.md`, `SECURITY.md` with CAPod's signing
+  keys, and the `/docs/` entries upstream adds to `.gitignore`), `.assets/`,
   `.pi/`, `.github/FUNDING.yml`, `.github/release.yml`, `.github/actions/`, the workflows
   `code-checks.yml`, `emulator.yml`, `pages.yml`, `release-prepare.yml`, `release-tag.yml` and
   `thumbnail-images.yml`, `version.properties`, `VERSION`, CAPod's Play Store icon

@@ -48,6 +48,7 @@ class GeneralSettingsViewModel @Inject constructor(
         val useIndirectScanResultCallback: Boolean,
         val hideUnmatchedDevices: Boolean,
         val themeState: ThemeState,
+        val hideEqualizerWhileOff: Boolean = false,
         /** Null in builds that don't update themselves, which hides the update settings. */
         val updates: Updates? = null,
     )
@@ -89,8 +90,11 @@ class GeneralSettingsViewModel @Inject constructor(
         },
         generalSettings.themeState,
         isUpgradeLocked,
-        generalSettings.hideUnmatchedDevices.flow,
-    ) { general, compat, themeState, upgradeLocked, hideUnmatched ->
+        combine(
+            generalSettings.hideUnmatchedDevices.flow,
+            generalSettings.hideEqualizerWhileOff.flow,
+        ) { hideUnmatched, hideEqualizerWhileOff -> hideUnmatched to hideEqualizerWhileOff },
+    ) { general, compat, themeState, upgradeLocked, (hideUnmatched, hideEqualizerWhileOff) ->
         State(
             isUpgradeLocked = upgradeLocked,
             showConnectedNotification = general[0] as Boolean,
@@ -101,6 +105,7 @@ class GeneralSettingsViewModel @Inject constructor(
             useIndirectScanResultCallback = compat[2] as Boolean,
             hideUnmatchedDevices = hideUnmatched,
             themeState = themeState,
+            hideEqualizerWhileOff = hideEqualizerWhileOff,
         )
     }.combine(updates) { state, updates -> state.copy(updates = updates) }.asLiveState()
 
@@ -147,6 +152,11 @@ class GeneralSettingsViewModel @Inject constructor(
     fun setUpdateChannel(channel: UpdateChannel) {
         log(TAG, INFO) { "setUpdateChannel($channel)" }
         updateSettings.channel.valueBlocking = channel
+    }
+
+    fun setHideEqualizerWhileOff(enabled: Boolean) {
+        log(TAG, INFO) { "setHideEqualizerWhileOff($enabled)" }
+        generalSettings.hideEqualizerWhileOff.valueBlocking = enabled
     }
 
     fun setThemeMode(mode: ThemeMode) = launch {

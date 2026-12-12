@@ -97,6 +97,8 @@ enum class PodModel(
             hasMicrophoneMode = true,
             hasEarDetectionToggle = true,
             hasSleepDetection = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOff = 5f, chargeFractionPerHour = 2.4f),
         caseSpec = CaseSpec(fullPairRecharges = 5.0f),
@@ -131,6 +133,8 @@ enum class PodModel(
             hasAllowOffOption = true,
             hasStemConfig = true,
             hasSleepDetection = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOn = 4f, listeningHoursAncOff = 5f, chargeFractionPerHour = 2.4f),
         caseSpec = CaseSpec(fullPairRecharges = 4.0f),
@@ -157,6 +161,8 @@ enum class PodModel(
             hasAdaptiveAudioNoise = true,
             hasListeningModeCycle = true,
             hasAllowOffOption = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOn = 4f, listeningHoursAncOff = 6f, chargeFractionPerHour = 2.0f),
         caseSpec = CaseSpec(fullPairRecharges = 4.0f),
@@ -185,6 +191,8 @@ enum class PodModel(
             hasAdaptiveAudioNoise = true,
             hasListeningModeCycle = true,
             hasAllowOffOption = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOn = 4f, listeningHoursAncOff = 6f, chargeFractionPerHour = 2.0f),
         caseSpec = CaseSpec(fullPairRecharges = 4.0f),
@@ -247,6 +255,8 @@ enum class PodModel(
             hasAllowOffOption = true,
             hasStemConfig = true,
             hasSleepDetection = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOn = 6f, chargeFractionPerHour = 2.0f),
         caseSpec = CaseSpec(fullPairRecharges = 4.0f),
@@ -283,6 +293,8 @@ enum class PodModel(
             hasAllowOffOption = true,
             hasStemConfig = true,
             hasSleepDetection = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOn = 6f, chargeFractionPerHour = 2.0f),
         caseSpec = CaseSpec(fullPairRecharges = 4.0f),
@@ -320,6 +332,8 @@ enum class PodModel(
             hasStemConfig = true,
             hasSleepDetection = true,
             hasDynamicEndOfCharge = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOn = 8f, chargeFractionPerHour = 1.5f),
         caseSpec = CaseSpec(fullPairRecharges = 2.0f),
@@ -382,6 +396,8 @@ enum class PodModel(
             hasEarDetectionToggle = true,
             hasListeningModeCycle = true,
             hasAllowOffOption = true,
+            hasCustomEq = true,
+            hasHeadGestures = true,
         ),
         batterySpec = BatterySpec(listeningHoursAncOn = 20f, chargeFractionPerHour = 0.9f),
         modelNumbers = setOf("A3454"), // headphones
@@ -532,6 +548,7 @@ enum class PodModel(
             hasMicrophoneMode = true,
             hasEarDetectionToggle = true,
             hasSleepDetection = true,
+            hasHeadGestures = true,
         ),
         modelNumbers = setOf("A3157", "A3158", "A3159"), // L/R earbuds + case
         leftPodIconRes = R.drawable.device_powerbeats_pro2_left,
@@ -669,12 +686,24 @@ enum class PodModel(
         val hasStemConfig: Boolean = false,
         val hasSleepDetection: Boolean = false,
         /**
+         * Apple's three-band "Custom EQ" (AAP setting 0x63). Expresses eligibility per Apple's
+         * published model list, NOT that the connected unit runs the firmware that introduced it
+         * (build 9A348). [Features] has no firmware dimension, so an eligible model on older
+         * firmware simply never reports an EQ.
+         */
+        val hasCustomEq: Boolean = false,
+        /**
          * Apple's "Optimized Charge Limit" (AAP setting 0x3B). Distinct from the older
          * "Optimized Battery Charging" — that earlier feature isn't exposed as a toggleable
          * AAP setting. Enable on any model that's been confirmed (via capture) to push 0x3B
          * on connect and accept writes to it.
          */
         val hasDynamicEndOfCharge: Boolean = false,
+        /**
+         * Head gestures (nod/shake) via the RTBuddy motion stream. Models on Apple's head-gesture
+         * list (support.apple.com/102536); hardware-verified on AirPods Pro 2 USB-C.
+         */
+        val hasHeadGestures: Boolean = false,
     )
 
     /**

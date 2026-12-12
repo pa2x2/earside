@@ -203,23 +203,18 @@ sealed class AapSetting {
     }
 
     /**
-     * Custom EQ (message 0x63). Bands carry the wire value 0..100, where [FLAT] leaves a band
-     * untouched. The pods keep the bands while [custom] is false (Apple's "Recommended" tuning),
-     * so switching back to Custom restores them.
+     * Three-band equalizer (message type 0x0063) from the iOS 26/27-era firmware.
+     *
+     * [low], [mid] and [high] are `0..100` with **50 = neutral** (no gain change).
+     * [enabled] `false` means the device runs its own default tuning ("Recommended").
+     * Range clamping and wire encoding live in the device profile.
      */
     data class CustomEq(
-        val custom: Boolean,
+        val enabled: Boolean,
         val low: Int,
         val mid: Int,
         val high: Int,
-    ) : AapSetting() {
-        val isFlat: Boolean get() = low == FLAT && mid == FLAT && high == FLAT
-
-        companion object {
-            const val FLAT = 50
-            val BAND_RANGE = 0..100
-        }
-    }
+    ) : AapSetting()
 
     /** Per-pod placement reported by the device (command 0x06). */
     data class EarDetection(

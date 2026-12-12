@@ -1,9 +1,7 @@
 package eu.darken.capod.profiles.core
 
-import android.os.Parcelable
 import eu.darken.capod.common.serialization.ByteArrayBase64Serializer
 import eu.darken.capod.pods.core.apple.PodModel
-import eu.darken.capod.pods.core.apple.aap.protocol.AapSetting
 import eu.darken.capod.pods.core.apple.ble.protocol.IdentityResolvingKey
 import eu.darken.capod.pods.core.apple.ble.protocol.ProximityEncryptionKey
 import eu.darken.capod.reaction.core.autoconnect.AutoConnectCondition
@@ -44,6 +42,7 @@ data class AppleDeviceProfile(
     @SerialName("reactionChargedSlotScope") val chargedSlotScope: ChargedSlotScope = ChargedSlotScope.PODS_AND_CASE,
     @SerialName("reactionNotifyWhenCaseLow") val notifyWhenCaseLow: Boolean = false,
     @SerialName("reactionCaseLowThreshold") val caseLowThreshold: Int = ReactionConfig.DEFAULT_CASE_LOW_THRESHOLD,
+    @SerialName("reactionHeadGestures") val headGestures: Boolean = false,
     /** Whether the dashboard battery time-remaining estimate is shown for this device. */
     @SerialName("batteryEstimateEnabled") val batteryEstimateEnabled: Boolean = true,
     /**
@@ -58,12 +57,13 @@ data class AppleDeviceProfile(
      * UI to the default 0x0E (no OFF bit) even if the real cycle on-device includes OFF.
      */
     @SerialName("learnedListeningModeCycleMask") val lastRequestedListeningModeCycleMask: Int? = null,
-    @SerialName("stemActions") val stemActions: StemActionsConfig = StemActionsConfig(),
     /**
-     * Last-known Custom EQ (AAP 0x63). Non-null means these pods have reported the equalizer, so
-     * Device Settings can offer it right after a reconnect, before the pods push it again.
+     * Last-known device-side AdaptiveAudioNoise level (AAP setting 0x2E). Push-only like the
+     * other learned settings above, so without persistence every reconnect resets the UI to
+     * whatever the device happens to push instead of the user's last chosen level.
      */
-    @SerialName("learnedCustomEq") val learnedCustomEq: LearnedCustomEq? = null,
+    @SerialName("learnedAdaptiveAudioNoiseLevel") val learnedAdaptiveAudioNoiseLevel: Int? = null,
+    @SerialName("stemActions") val stemActions: StemActionsConfig = StemActionsConfig(),
 ) : DeviceProfile, HasReactionConfig {
 
     override val reactionConfig: ReactionConfig
@@ -85,6 +85,7 @@ data class AppleDeviceProfile(
             chargedSlotScope = chargedSlotScope,
             notifyWhenCaseLow = notifyWhenCaseLow,
             caseLowThreshold = caseLowThreshold,
+            headGestures = headGestures,
         )
 
     override fun toString(): String = "AppleDeviceProfile(" +
@@ -107,25 +108,11 @@ data class AppleDeviceProfile(
         "chargedSlotScope=$chargedSlotScope, " +
         "notifyWhenCaseLow=$notifyWhenCaseLow, " +
         "caseLowThreshold=$caseLowThreshold, " +
+        "headGestures=$headGestures, " +
         "batteryEstimateEnabled=$batteryEstimateEnabled, " +
         "learnedAllowOffEnabled=$learnedAllowOffEnabled, " +
         "lastRequestedListeningModeCycleMask=$lastRequestedListeningModeCycleMask, " +
-        "stemActions=$stemActions, " +
-        "learnedCustomEq=$learnedCustomEq" +
+        "learnedAdaptiveAudioNoiseLevel=$learnedAdaptiveAudioNoiseLevel, " +
+        "stemActions=$stemActions" +
         ")"
-}
-
-@Parcelize
-@Serializable
-data class LearnedCustomEq(
-    @SerialName("custom") val custom: Boolean,
-    @SerialName("low") val low: Int,
-    @SerialName("mid") val mid: Int,
-    @SerialName("high") val high: Int,
-) : Parcelable {
-    fun toSetting(): AapSetting.CustomEq = AapSetting.CustomEq(custom = custom, low = low, mid = mid, high = high)
-
-    companion object {
-        fun from(eq: AapSetting.CustomEq) = LearnedCustomEq(custom = eq.custom, low = eq.low, mid = eq.mid, high = eq.high)
-    }
 }

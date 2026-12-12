@@ -53,6 +53,7 @@ import eu.darken.capod.main.ui.devicesettings.cards.DeviceInfoBottomSheet
 import eu.darken.capod.main.ui.devicesettings.cards.DeviceInfoCard
 import eu.darken.capod.main.ui.devicesettings.cards.NoiseControlCard
 import eu.darken.capod.main.ui.devicesettings.cards.NotConnectedCard
+import eu.darken.capod.main.ui.devicesettings.cards.HeadGesturesSwitch
 import eu.darken.capod.main.ui.devicesettings.cards.ReactionsCard
 import eu.darken.capod.main.ui.overview.cards.components.MissingPairedDeviceBanner
 import eu.darken.capod.main.ui.devicesettings.cards.SoundCard
@@ -173,13 +174,13 @@ fun DeviceSettingsScreenHost(
         onVolumeSwipeChange = { vm.setVolumeSwipe(it) },
         onVolumeSwipeLengthChange = { vm.setVolumeSwipeLength(it) },
         onMicrophoneModeChange = { vm.setMicrophoneMode(it) },
+        onEqualizerClick = { vm.navToEqualizer() },
         onListeningModeCycleChange = { vm.setListeningModeCycle(it) },
         onAllowOffOptionChange = { vm.setAllowOffOption(it) },
         onSleepDetectionChange = { vm.setSleepDetection(it) },
         onDynamicEndOfChargeChange = { vm.setDynamicEndOfCharge(it) },
         onDeviceNameChange = { vm.setDeviceName(it) },
         onPressControlsClick = { vm.navToPressControls() },
-        onEqualizerClick = { vm.navToEqualizer() },
         onDeviceRulesClick = { vm.navToDeviceRules() },
         onEditProfile = { vm.navToEditProfile() },
         onForceConnect = { vm.forceConnect() },
@@ -194,6 +195,7 @@ fun DeviceSettingsScreenHost(
         onShowPopUpOnConnectionChange = { vm.setShowPopUpOnConnection(it) },
         onShowPopUpOnEarInChange = { vm.setShowPopUpOnEarIn(it) },
         onShowInEarPillChange = { vm.setShowInEarPill(it) },
+        onHeadGesturesChange = { vm.setHeadGestures(it) },
         onNotifyWhenChargedChange = { vm.setNotifyWhenCharged(it) },
         onChargedThresholdChange = { vm.setChargedThreshold(it) },
         onChargedSlotScopeChange = { vm.setChargedSlotScope(it) },
@@ -222,13 +224,13 @@ fun DeviceSettingsScreen(
     onVolumeSwipeChange: (Boolean) -> Unit = {},
     onVolumeSwipeLengthChange: (AapSetting.VolumeSwipeLength.Value) -> Unit = {},
     onMicrophoneModeChange: (AapSetting.MicrophoneMode.Mode) -> Unit = {},
+    onEqualizerClick: () -> Unit = {},
     onListeningModeCycleChange: (Int) -> Unit = {},
     onAllowOffOptionChange: (Boolean) -> Unit = {},
     onSleepDetectionChange: (Boolean) -> Unit = {},
     onDynamicEndOfChargeChange: (Boolean) -> Unit = {},
     onDeviceNameChange: (String) -> Unit = {},
     onPressControlsClick: () -> Unit = {},
-    onEqualizerClick: () -> Unit = {},
     onDeviceRulesClick: () -> Unit = {},
     onEditProfile: () -> Unit = {},
     onForceConnect: () -> Unit = {},
@@ -243,6 +245,7 @@ fun DeviceSettingsScreen(
     onShowPopUpOnConnectionChange: (Boolean) -> Unit = {},
     onShowPopUpOnEarInChange: (Boolean) -> Unit = {},
     onShowInEarPillChange: (Boolean) -> Unit = {},
+    onHeadGesturesChange: (Boolean) -> Unit = {},
     onNotifyWhenChargedChange: (Boolean) -> Unit = {},
     onChargedThresholdChange: (Int) -> Unit = {},
     onChargedSlotScopeChange: (ChargedSlotScope) -> Unit = {},
@@ -421,15 +424,17 @@ fun DeviceSettingsScreen(
             val deviceRules: @Composable () -> Unit = {
                 DeviceRulesRow(rules = state.rules, onClick = onDeviceRulesClick)
             }
-            if (device != null && device.hasSelectedPairedDevice &&
+            val reactionsVisible = device != null && device.hasSelectedPairedDevice &&
                 features != null && state.isClassicallyConnected
-            ) {
+            if (reactionsVisible) {
                 item("reactions_section") {
                     ReactionsCard(
                         deviceRules = deviceRules,
                         device = device,
                         features = features,
                         isPro = isPro,
+                        headGesturesSupported = state.isHeadGesturesSupported,
+                        onHeadGesturesChange = onHeadGesturesChange,
                         onAutoPlayChange = onAutoPlayChange,
                         onAutoPauseChange = onAutoPauseChange,
                         onStartMusicOnWearChange = onStartMusicOnWearChange,
@@ -450,6 +455,14 @@ fun DeviceSettingsScreen(
                 item("reactions_section") {
                     SettingsSection(title = stringResource(R.string.settings_reaction_label)) {
                         deviceRules()
+                        // Its phone permissions stay requested while it's on, so turning it off can't wait for a connection.
+                        if (state.reactions.headGestures) {
+                            HeadGesturesSwitch(
+                                checked = true,
+                                isPro = isPro,
+                                onCheckedChange = onHeadGesturesChange,
+                            )
+                        }
                     }
                 }
             }
@@ -503,11 +516,11 @@ fun DeviceSettingsScreen(
                 // ── Sound ────────────────────────────────────
                 val personalizedVol = device.personalizedVolume
                 val toneVol = device.toneVolume
-                // No feature flag for the equalizer: it depends on firmware, so it shows once the pods report it.
-                val showSoundSection = device.customEq != null ||
+                val showSoundSection =
                     (features.hasPersonalizedVolume && personalizedVol != null) ||
                             (features.hasToneVolume && toneVol != null) ||
-                            (features.hasMicrophoneMode && device.microphoneMode != null)
+                            (features.hasMicrophoneMode && device.microphoneMode != null) ||
+                            features.hasCustomEq
                 if (showSoundSection) {
                     item("sound_section") {
                         SoundCard(
@@ -597,7 +610,10 @@ fun DeviceSettingsScreen(
     }
 }
 
-internal fun previewFullState(isPro: Boolean) = DeviceSettingsViewModel.State(
+internal fun previewFullState(
+    isPro: Boolean,
+    customEq: AapSetting.CustomEq? = null,
+) = DeviceSettingsViewModel.State(
     device = PodDevice(
         profileId = "preview",
         label = "My AirPods Pro",
@@ -641,7 +657,7 @@ internal fun previewFullState(isPro: Boolean) = DeviceSettingsViewModel.State(
                     endCall = AapSetting.EndCallMuteMic.EndCallMode.SINGLE_PRESS,
                 ),
                 AapSetting.DynamicEndOfCharge::class to AapSetting.DynamicEndOfCharge(enabled = true),
-            ),
+            ) + listOfNotNull(customEq?.let { AapSetting.CustomEq::class to it }),
         ),
     ),
     now = MOCK_NOW,

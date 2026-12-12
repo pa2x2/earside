@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_339114bf22dbf1::t_851a32d3bc6114 5-33,147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a8aa5e4c8fc1e4c167dd5743db5e4fcf581f57ce",
+  "prompts": {},
+  "sessions": {
+    "s_339114bf22dbf1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "60704099-2a9f-4c8f-ad8b-ae7d93172ff4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kiryl Kvit <kiryl.kvit@gmail.com>"
+    }
+  }
+}
